@@ -1,0 +1,21 @@
+{
+  "id": "meu-addon-json",
+  "nome": "Meu addon JSON (exemplo)",
+  "versao": "1.0.0",
+  "autor": "voce",
+  "descricao": "Exemplo: busca numa API que devolve JSON com links diretos de áudio (mp3). Troque o endereço pelo da sua API.",
+  "tipo": "json",
+  "buscar": {
+    "url": "https://exemplo.com/api/buscar?q={q}",
+    "itens": "resultados",
+    "campos": {
+      "id": "id",
+      "titulo": "titulo",
+      "artista": "artista.nome",
+      "duracao": "segundos",
+      "capa": "capa",
+      "url": "audio"
+    }
+  },
+  "permissoes": ["Envia o texto da busca para exemplo.com", "Baixa arquivos de áudio dos links que a API devolver"]
+}

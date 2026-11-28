@@ -1,0 +1,19 @@
+{
+  "id": "soundcloud",
+  "nome": "SoundCloud",
+  "versao": "1.0.0",
+  "autor": "andrsodremiranda",
+  "descricao": "Busca no SoundCloud, ouve na hora e baixa o áudio (MP3). Usa o yt-dlp e o ffmpeg, que o próprio addon baixa na primeira vez.",
+  "tipo": "programa",
+  "executavel": "AzulGrooveAddon-YtDlp.exe",
+  "argumentos": ["--fonte", "soundcloud"],
+  "acoes": ["buscar", "resolver", "baixar", "preparar"],
+  "sigla": "SC",
+  "video": false,
+  "permissoes": [
+    "Usa a internet (SoundCloud e GitHub)",
+    "Baixa e roda o yt-dlp e o ffmpeg dentro da pasta do addon",
+    "Grava os arquivos baixados na sua pasta de músicas",
+    "Envia o texto da busca ao SoundCloud"
+  ]
+}

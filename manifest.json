@@ -1,0 +1,19 @@
+{
+  "id": "youtube",
+  "nome": "YouTube",
+  "versao": "1.0.0",
+  "autor": "andrsodremiranda",
+  "descricao": "Busca no YouTube, ouve na hora e baixa áudio (MP3) ou vídeo (MP4). Usa o yt-dlp e o ffmpeg, que o próprio addon baixa na primeira vez.",
+  "tipo": "programa",
+  "executavel": "AzulGrooveAddon-YtDlp.exe",
+  "argumentos": ["--fonte", "youtube"],
+  "acoes": ["buscar", "resolver", "baixar", "preparar"],
+  "sigla": "YT",
+  "video": true,
+  "permissoes": [
+    "Usa a internet (YouTube e GitHub)",
+    "Baixa e roda o yt-dlp e o ffmpeg dentro da pasta do addon",
+    "Grava os arquivos baixados na sua pasta de músicas",
+    "Envia o texto da busca ao YouTube"
+  ]
+}
