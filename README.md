@@ -27,6 +27,13 @@ Configurações → **Addons** → cole `github.com/SEU_USUARIO/Azul-Groove-Addo
 ## Atualizar
 Suba um novo release com a `versao` maior no `manifest.json`. No app: Addons → Procurar atualização.
 
+## O que este addon traz para o app (versão 1.1.0)
+- Busca, ouvir e baixar (YouTube e SoundCloud)
+- Página **YouTube** no menu lateral: sincronizar playlists por link, testar link, áudio (MP3) ou vídeo (MP4)
+- Seções **Em alta agora** (Recomendados) e **Vídeos recomendados** (Início e Recomendados)
+
+Para publicar a 1.1.0: suba o código e crie a tag `v1.1.0` (o workflow compila e publica o release). No app, Addons → Procurar atualização.
+
 ## Testar sem o app
 ```
 echo {"acao":"buscar","q":"daft punk","limite":3} | publish\AzulGrooveAddon-YtDlp.exe --fonte youtube

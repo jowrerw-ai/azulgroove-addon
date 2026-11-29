@@ -1,19 +1,31 @@
 {
   "id": "youtube",
   "nome": "YouTube",
-  "versao": "1.0.0",
+  "versao": "1.1.0",
   "autor": "andrsodremiranda",
-  "descricao": "Busca no YouTube, ouve na hora e baixa áudio (MP3) ou vídeo (MP4). Usa o yt-dlp e o ffmpeg, que o próprio addon baixa na primeira vez.",
+  "descricao": "Busca no YouTube, ouve na hora, baixa áudio (MP3) ou vídeo (MP4), sincroniza playlists e mostra Em alta e sugestões. Usa o yt-dlp e o ffmpeg, que o próprio addon baixa na primeira vez.",
   "tipo": "programa",
   "executavel": "AzulGrooveAddon-YtDlp.exe",
   "argumentos": ["--fonte", "youtube"],
-  "acoes": ["buscar", "resolver", "baixar", "preparar"],
+  "acoes": ["buscar", "resolver", "baixar", "preparar", "catalogo", "importar", "testar"],
   "sigla": "YT",
   "video": true,
+  "catalogos": [
+    { "id": "emalta", "nome": "Em alta agora", "descricao": "Música do momento no YouTube", "onde": ["recomendados"] },
+    { "id": "paravoce", "nome": "Vídeos recomendados", "descricao": "Pelo que você ouve e pelos seus gostos", "onde": ["inicio", "recomendados"], "personalizado": true }
+  ],
+  "importar": {
+    "nome": "YouTube",
+    "titulo": "YouTube",
+    "dica": "Sincronize playlists do YouTube e do YouTube Music",
+    "video": true
+  },
   "permissoes": [
     "Usa a internet (YouTube e GitHub)",
     "Baixa e roda o yt-dlp e o ffmpeg dentro da pasta do addon",
     "Grava os arquivos baixados na sua pasta de músicas",
-    "Envia o texto da busca ao YouTube"
+    "Envia o texto da busca ao YouTube",
+    "Nas sugestões personalizadas, usa os artistas que você mais ouve nas buscas (só depois que você clicar em Atualizar)",
+    "Lê e baixa as playlists cujos links você colar na página YouTube"
   ]
 }
