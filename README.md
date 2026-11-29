@@ -32,3 +32,7 @@ Suba um novo release com a `versao` maior no `manifest.json`. No app: Addons →
 echo {"acao":"buscar","q":"daft punk","limite":3} | publish\AzulGrooveAddon-YtDlp.exe --fonte youtube
 ```
 Cada linha da saída é um evento JSON (`resultado`, `progresso`, `stream`, `arquivo`, `erro`, `fim`).
+
+## Publicar sem compilar no seu PC (GitHub Actions)
+O arquivo `.github/workflows/release.yml` compila o `.exe` no GitHub. Para publicar uma versão: crie uma tag nova (ex.: `v1.0.1`) no repositório.
+Em poucos minutos o release aparece com o `manifest.json` e o `AzulGrooveAddon-YtDlp.exe` anexados (aba **Actions** mostra o andamento).
