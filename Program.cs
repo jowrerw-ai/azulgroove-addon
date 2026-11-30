@@ -8,12 +8,14 @@ namespace AzulGrooveAddon;
 
 // Addon "yt-dlp" do Azul Groove Music (protocolo em ADDONS.md do app).
 // Uso: AzulGrooveAddon-YtDlp.exe --fonte youtube|soundcloud   (o pedido chega em JSON pela entrada padrão)
+// --fonte é a plataforma padrão. O app pode sobrepor com a opção "fonte" (Addons → fonte de busca), que chega no campo "config" do pedido.
 static class Program
 {
     const string YtDlpUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
     const string FfmpegUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip";
 
     static string Fonte = "youtube";
+    static readonly Dictionary<string, string> Cfg = new(StringComparer.Ordinal);   // "config" do pedido (opções escolhidas no app)
     static string AddonDir = AppContext.BaseDirectory;
     static string ToolsDir => Path.Combine(AddonDir, "tools");
     static readonly HttpClient Http = CreateHttp();
@@ -58,12 +60,16 @@ static class Program
             string input = await Console.In.ReadToEndAsync();
             using var doc = JsonDocument.Parse(input);
             JsonElement req = doc.RootElement;
+            if (req.TryGetProperty("config", out var cfg) && cfg.ValueKind == JsonValueKind.Object)
+                foreach (var prop in cfg.EnumerateObject())
+                    if (prop.Value.ValueKind == JsonValueKind.String) Cfg[prop.Name] = prop.Value.GetString() ?? "";
             string acao = Str(req, "acao") ?? "";
             using var cts = new CancellationTokenSource();
             switch (acao)
             {
                 case "preparar": await EnsureToolsAsync(true, cts.Token); break;
                 case "buscar": await BuscarAsync(Str(req, "q") ?? "", req.TryGetProperty("limite", out var l) && l.TryGetInt32(out int n) ? Math.Clamp(n, 1, 25) : 10, cts.Token); break;
+                case "sugerir": await SugerirAsync(Str(req, "q") ?? "", cts.Token); break;
                 case "resolver": await ResolverAsync(Str(req, "url") ?? "", cts.Token); break;
                 case "baixar": await BaixarAsync(req, cts.Token); break;
                 case "catalogo": await CatalogoAsync(req, cts.Token); break;
@@ -81,42 +87,156 @@ static class Program
         }
     }
 
+    static bool IsSoundCloud(string u) => Uri.TryCreate(u, UriKind.Absolute, out var x) && (x.Host == "soundcloud.com" || x.Host.EndsWith(".soundcloud.com", StringComparison.OrdinalIgnoreCase));
+
     static bool IsHttp(string u) => Uri.TryCreate(u, UriKind.Absolute, out var x) && (x.Scheme == Uri.UriSchemeHttp || x.Scheme == Uri.UriSchemeHttps);
 
     // ---------- ações ----------
+    // Plataformas de busca que o usuário liga/desliga no app (opção "fontes", uma ou várias)
+    static readonly string[] FontesBusca = { "youtube", "ytmusic", "soundcloud" };
+
+    // Onde buscar: as fontes marcadas no app ("fontes", separadas por vírgula; "fonte" e "ambos" são do app antigo).
+    // Sem nenhuma, usa a plataforma do próprio addon (--fonte)
+    static string[] FontesAtivas()
+    {
+        var lista = new List<string>();
+        string raw = Cfg.TryGetValue("fontes", out var fs) ? fs : (Cfg.TryGetValue("fonte", out var f1) ? f1 : "");
+        foreach (string part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string p = part.ToLowerInvariant();
+            if (p == "ambos") { lista.Add("youtube"); lista.Add("soundcloud"); }
+            else if (Array.IndexOf(FontesBusca, p) >= 0) lista.Add(p);
+        }
+        lista = lista.Distinct().ToList();
+        if (lista.Count == 0) lista.Add(Fonte);
+        return lista.ToArray();
+    }
+
+    // Sugestões de pesquisa enquanto o usuário digita (opção "sugestoes": youtube, google ou nenhuma)
+    static async Task SugerirAsync(string q, CancellationToken ct)
+    {
+        q = q.Trim();
+        if (q.Length < 2 || q.Length > 100) return;
+        string modo = Cfg.TryGetValue("sugestoes", out var m) ? m.Trim().ToLowerInvariant() : "youtube";
+        if (modo == "nenhuma") return;
+        string url = "https://suggestqueries.google.com/complete/search?client=firefox" + (modo == "google" ? "" : "&ds=yt") + "&hl=pt&q=" + Uri.EscapeDataString(q);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(4));
+        using var resp = await Http.GetAsync(url, cts.Token);
+        if (!resp.IsSuccessStatusCode) return;
+        byte[] bytes = await resp.Content.ReadAsByteArrayAsync(cts.Token);
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(bytes); }
+        catch (JsonException) { doc = JsonDocument.Parse(Encoding.Latin1.GetString(bytes)); }   // alguns servidores respondem em Latin-1
+        using (doc)
+        {
+            JsonElement root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() < 2 || root[1].ValueKind != JsonValueKind.Array) return;
+            int n = 0;
+            foreach (JsonElement it in root[1].EnumerateArray())
+            {
+                string? t = it.ValueKind == JsonValueKind.String ? it.GetString() : null;
+                if (string.IsNullOrWhiteSpace(t) || t.Length > 120) continue;
+                Emit(new() { ["tipo"] = "sugestao", ["texto"] = t.Trim() });
+                if (++n >= 8) break;
+            }
+        }
+    }
+
+    sealed record Res(string Id, string Titulo, string Artista, double Segundos, string Capa, string Url);
+
+    static void EmitirResultado(Res r) => Emit(new()
+    {
+        ["tipo"] = "resultado", ["id"] = r.Id, ["titulo"] = r.Titulo, ["artista"] = r.Artista,
+        ["duracao"] = r.Segundos > 0 ? Math.Round(r.Segundos) : 0, ["capa"] = r.Capa, ["url"] = r.Url
+    });
+
     static async Task BuscarAsync(string q, int limite, CancellationToken ct)
     {
         if (q.Trim().Length < 2) return;
         await EnsureToolsAsync(false, ct);
-        bool yt = Fonte == "youtube";
+        string[] fontes = FontesAtivas();
+        var seen = new HashSet<string>();
+
+        if (fontes.Length == 1)   // uma plataforma só: cada resultado sai assim que o yt-dlp entrega
+        {
+            await BuscarFonteAsync(fontes[0], q, limite, r => { if (seen.Add(r.Id)) EmitirResultado(r); }, ct);
+            return;
+        }
+
+        // várias plataformas: busca todas ao mesmo tempo e intercala (um de cada, depois outro de cada...)
+        var listas = fontes.Select(_ => new List<Res>()).ToList();
+        var tarefas = fontes.Select((f, i) => BuscarFonteAsync(f, q, limite, r => { lock (listas[i]) listas[i].Add(r); }, ct)).ToList();
+        Exception? falha = null;
+        foreach (var t in tarefas)   // uma plataforma que falha não derruba a outra
+        {
+            try { await t; }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { falha = ex; }
+        }
+        int total = listas.Sum(l => l.Count);
+        if (total == 0 && falha != null) throw falha;
+        int emitidos = 0;
+        for (int i = 0; emitidos < limite; i++)
+        {
+            bool algum = false;
+            foreach (var lista in listas)
+            {
+                if (i >= lista.Count) continue;
+                algum = true;
+                if (!seen.Add(lista[i].Id)) continue;
+                EmitirResultado(lista[i]);
+                if (++emitidos >= limite) break;
+            }
+            if (!algum) break;
+        }
+    }
+
+    static async Task BuscarFonteAsync(string fonte, string q, int limite, Action<Res> onItem, CancellationToken ct)
+    {
+        if (fonte == "ytmusic")
+        {
+            int achou = 0;
+            await BuscarYtDlpAsync("ytm", "https://music.youtube.com/search?q=" + Uri.EscapeDataString(q) + "#songs", limite, r => { achou++; onItem(r); }, ct);
+            if (achou > 0) return;
+            fonte = "youtube";   // o YouTube Music não devolveu nada (ou o yt-dlp não entendeu a busca): usa a busca normal do YouTube
+        }
+        if (fonte == "soundcloud") await BuscarYtDlpAsync("sc", "scsearch" + limite + ":" + q, limite, onItem, ct);
+        else await BuscarYtDlpAsync("yt", "ytsearch" + limite + ":" + q, limite, onItem, ct);
+    }
+
+    // tipo: "yt" (YouTube), "ytm" (YouTube Music) ou "sc" (SoundCloud)
+    static async Task BuscarYtDlpAsync(string tipo, string alvo, int limite, Action<Res> onItem, CancellationToken ct)
+    {
+        bool sc = tipo == "sc";
         var args = new List<string>
         {
-            (yt ? "ytsearch" : "scsearch") + limite + ":" + q, "--flat-playlist", "--no-warnings", "--ignore-errors", "--skip-download", "--ignore-config",
+            alvo, "--flat-playlist", "--no-warnings", "--ignore-errors", "--skip-download", "--ignore-config",
             "--socket-timeout", "10", "--extractor-retries", "1",
-            "--print", yt ? "%(id)s\t%(title)s\t%(channel,uploader|)s\t%(duration)s" : "%(id)s\t%(title)s\t%(uploader,channel|)s\t%(duration)s\t%(url,webpage_url|)s"
+            "--print", sc ? "%(id)s\t%(title)s\t%(uploader,channel|)s\t%(duration)s\t%(url,webpage_url|)s" : "%(id)s\t%(title)s\t%(channel,uploader|)s\t%(duration)s"
         };
-        var seen = new HashSet<string>();
+        if (tipo == "ytm") { args.Add("--playlist-end"); args.Add(limite.ToString()); }
+        var vistos = new HashSet<string>();
         await RunYtDlpAsync(args, line =>
         {
             string[] p = line.Split('\t');
             if (p.Length < 2) return;
             string id = p[0].Trim();
-            if (!(yt ? YtIdRx : ScIdRx).IsMatch(id) || !seen.Add(id)) return;
+            if (!(sc ? ScIdRx : YtIdRx).IsMatch(id) || !vistos.Add(id)) return;
             string url, capa = "";
-            if (yt) { url = "https://www.youtube.com/watch?v=" + id; capa = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"; }
-            else
+            if (sc)
             {
                 url = p.Length > 4 ? p[4].Trim() : "";
                 if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || !url.Contains("soundcloud.com", StringComparison.OrdinalIgnoreCase))
                     url = "https://api.soundcloud.com/tracks/" + id;
             }
-            double.TryParse(p.Length > 3 ? p[3].Trim() : "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double dur);
-            Emit(new()
+            else
             {
-                ["tipo"] = "resultado", ["id"] = id, ["titulo"] = p[1].Trim(),
-                ["artista"] = p.Length > 2 && p[2].Trim() != "NA" ? p[2].Trim() : "",
-                ["duracao"] = dur > 0 ? Math.Round(dur) : 0, ["capa"] = capa, ["url"] = url
-            });
+                url = (tipo == "ytm" ? "https://music.youtube.com/watch?v=" : "https://www.youtube.com/watch?v=") + id;
+                capa = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+            }
+            double.TryParse(p.Length > 3 ? p[3].Trim() : "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double dur);
+            onItem(new Res(id, p[1].Trim(), p.Length > 2 && p[2].Trim() != "NA" ? p[2].Trim() : "", dur, capa, url));
         }, null, ct);
     }
 
@@ -138,7 +258,8 @@ static class Program
     static async Task BaixarAsync(JsonElement req, CancellationToken ct)
     {
         string url = Str(req, "url") ?? "", id = Str(req, "id") ?? "", pasta = Str(req, "pasta") ?? "";
-        bool video = Str(req, "modo") == "video" && Fonte == "youtube";
+        bool sc = IsSoundCloud(url);   // a plataforma vem do endereço (um mesmo addon pode buscar em várias)
+        bool video = Str(req, "modo") == "video" && !sc;
         if (!IsHttp(url)) throw new InvalidOperationException("Endereço inválido.");
         if (!Path.IsPathRooted(pasta)) throw new InvalidOperationException("Pasta de destino inválida.");
         Directory.CreateDirectory(pasta);
@@ -149,7 +270,7 @@ static class Program
             "--no-playlist", "--ignore-errors", "--no-warnings", "--newline", "--no-overwrites", "--continue", "--no-quiet",
             "--socket-timeout", "30", "--retries", "5", "--fragment-retries", "5", "--windows-filenames", "--embed-metadata",
             "--ffmpeg-location", ToolsDir,
-            "-o", Path.Combine(pasta, "%(title).100s [" + (Fonte == "youtube" ? "%(id)s" : "sc-" + id) + "].%(ext)s"),
+            "-o", Path.Combine(pasta, "%(title).100s [" + (sc ? "sc-" + id : "%(id)s") + "].%(ext)s"),
             "--print", "after_move:AZULFILE|%(filepath)s"
         };
         if (!video) args.AddRange(new[] { "-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "0", "--embed-thumbnail", "--convert-thumbnails", "jpg" });
@@ -171,7 +292,7 @@ static class Program
 
         if (path == null || !File.Exists(path))   // plano B: procura pelo código da faixa no nome
         {
-            string code = Fonte == "youtube" ? id : "sc-" + id;
+            string code = sc ? "sc-" + id : id;
             path = Directory.EnumerateFiles(pasta, "* [" + code + "].*").Where(f => !f.EndsWith(".part", StringComparison.OrdinalIgnoreCase) && !f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
         }

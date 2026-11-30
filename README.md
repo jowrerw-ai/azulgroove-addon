@@ -27,16 +27,37 @@ Configurações → **Addons** → cole `github.com/SEU_USUARIO/Azul-Groove-Addo
 ## Atualizar
 Suba um novo release com a `versao` maior no `manifest.json`. No app: Addons → Procurar atualização.
 
-## O que este addon traz para o app (versão 1.1.0)
-- Busca, ouvir e baixar (YouTube e SoundCloud)
+## Fontes de busca e sugestões (versão 1.3.0)
+Dá para escolher em três lugares (todos mexem na mesma configuração): o cartão do addon em **Configurações → Addons**, o botão **Fontes** na busca da biblioteca e **Configurações → Fontes e sugestões de busca**.
+
+**Fontes de busca** (chaves liga/desliga; pode ligar uma, duas ou todas, sempre sobra pelo menos uma):
+
+| Fonte | O que faz |
+|---|---|
+| YouTube | Busca normal no YouTube (padrão) |
+| YouTube Music (só músicas) | Busca só na seção de músicas do YouTube Music. Se não vier nada, o addon usa a busca normal do YouTube |
+| SoundCloud | Busca no SoundCloud |
+
+Com mais de uma ligada, os resultados vêm de todas ao mesmo tempo, intercalados e sem repetir a mesma faixa. Cada resultado aparece com o nome da plataforma certa e os downloads vão para a pasta dela. O botão Vídeo só aparece nas faixas que têm vídeo (não no SoundCloud).
+
+**Sugestões de pesquisa** (lista que aparece enquanto você digita, junto das buscas recentes e da sua biblioteca): do YouTube (padrão), do Google ou desligadas. Para isso o texto digitado é enviado ao Google/YouTube; para não enviar nada, escolha Desligadas.
+
+Se você já instalou o addon SoundCloud separado, não ligue SoundCloud aqui (os resultados apareceriam duas vezes).
+
+> Precisa do Azul Groove com suporte a opções de addon (`Addons.cs`, `MainWindow.Addons.cs`, `MainWindow.Suggest.cs`, `MainWindow.YtSearch.cs` e `MainWindow.xaml`). Em versões antigas do app as opções não aparecem e o addon busca só no YouTube.
+
+## O que este addon traz para o app (versão 1.3.0)
+- Busca, ouvir e baixar (YouTube, YouTube Music e SoundCloud, conforme a **Fonte de busca**)
 - Página **YouTube** no menu lateral: sincronizar playlists por link, testar link, áudio (MP3) ou vídeo (MP4)
 - Seções **Em alta agora** (Recomendados) e **Vídeos recomendados** (Início e Recomendados)
 
-Para publicar a 1.1.0: suba o código e crie a tag `v1.1.0` (o workflow compila e publica o release). No app, Addons → Procurar atualização.
+Para publicar a 1.3.0: suba o código e crie a tag `v1.3.0` (o workflow compila e publica o release). No app, Addons → Procurar atualização.
 
 ## Testar sem o app
 ```
 echo {"acao":"buscar","q":"daft punk","limite":3} | publish\AzulGrooveAddon-YtDlp.exe --fonte youtube
+echo {"acao":"sugerir","q":"daft pu"} | publish\AzulGrooveAddon-YtDlp.exe --fonte youtube
+echo {"acao":"buscar","q":"daft punk","limite":6,"config":{"fontes":"youtube,soundcloud"}} | publish\AzulGrooveAddon-YtDlp.exe --fonte youtube
 ```
 Cada linha da saída é um evento JSON (`resultado`, `progresso`, `stream`, `arquivo`, `erro`, `fim`).
 

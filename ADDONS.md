@@ -28,11 +28,13 @@ Antes de instalar, o app mostra nome, autor, o que o addon faz e a origem. Dados
 | `buscar` | (json) `url` com `{q}`, `itens` (caminho da lista), `campos` (id, titulo, artista, duracao, capa, url) |
 | `catalogos` | (programa) seções que o app mostra em **Início** e/ou **Recomendados**: `[{"id","nome","descricao","onde":["inicio","recomendados"],"personalizado":false}]` (máx. 8). Exige a ação `catalogo` |
 | `importar` | (programa) cria um item no menu lateral com a página de importar links/playlists: `{"nome","titulo","dica","video":true}`. Exige as ações `importar` (e `testar`, para o botão Testar link) |
+| `opcoes` | (programa) escolhas que o usuário faz em **Configurações → Addons** (máx. 6): `[{"id","nome","descricao","tipo","biblioteca","padrao","valores":[{"valor","nome"}]}]`. `tipo` é `escolha` (uma só, caixa de seleção; padrão) ou `multipla` (várias ligadas ao mesmo tempo, uma chave por valor; `padrao` lista os ligados separados por vírgula). `biblioteca: true` faz a opção aparecer também no botão **Fontes** da busca e em **Configurações → Fontes e sugestões de busca**. A opção `fonte`/`fontes` também dá o texto "Buscando em ..." |
+| `plataformas` | (programa) para addons que entregam faixas de mais de uma plataforma: `[{"host":"soundcloud.com","nome":"SoundCloud","sigla":"SC","video":false}]`. O app reconhece a plataforma pelo endereço (`url`) de cada resultado e usa esse nome, sigla, pasta de download e botão Vídeo (`video` vazio = igual ao addon) |
 
 ## Tipo "programa" (protocolo)
 O app abre o `.exe` **uma vez por pedido**, envia **uma linha JSON** pela entrada padrão e lê a saída padrão (**uma linha JSON por evento**, em UTF-8). Variável de ambiente: `AZUL_GROOVE_ADDON_DIR` (pasta do addon).
 
-Pedidos:
+Pedidos (se o manifest tem `opcoes`, **todo** pedido traz também `"config":{"id da opção":"valor escolhido"}`, por exemplo `"config":{"fonte":"soundcloud"}`):
 ```
 {"acao":"buscar","q":"texto","limite":10}
 {"acao":"resolver","url":"https://...","id":"..."}
@@ -55,6 +57,13 @@ Eventos de saída:
 {"tipo":"fim"}                               // sempre por último, com código de saída 0
 ```
 `duracao` pode ser número (segundos) ou texto (`3:35`).
+
+## Sugestões de pesquisa
+Se o manifest tem a ação `sugerir`, o app pede sugestões enquanto o usuário digita na busca (a partir de 2 letras, mostradas junto das buscas recentes e da biblioteca). Pedido: `{"acao":"sugerir","q":"texto"}`. Resposta: uma linha `{"tipo":"sugestao","texto":"..."}` por sugestão (até 8) e `{"tipo":"fim"}`. Quem decide de onde vêm (Google, YouTube...) é o addon; o texto digitado só é enviado se o addon tiver essa ação ligada.
+
+## Opções do addon (ex.: fontes de busca)
+O addon declara `opcoes` no manifest e o app mostra uma caixa de seleção para cada uma no cartão do addon (Configurações → Addons). A escolha vale na hora, fica salva em `%AppData%\\AzulGroove\\addons\\<id>\\addon.json` e continua depois de atualizar o addon. Ela vai para o programa no campo `config` de cada pedido; o programa deve ter um comportamento padrão caso o campo não venha. Trocar a opção refaz a busca (o cache da busca considera a escolha).
+Exemplo do addon yt-dlp: opção `fontes` (múltipla) com `youtube`, `ytmusic` e `soundcloud`, e opção `sugestoes` (`youtube`, `google` ou `nenhuma`). Como o resultado pode ser de uma plataforma diferente da do addon, o manifest lista `plataformas` e o app mostra o nome certo (ex.: SoundCloud) em cada faixa.
 
 ## Menus que o addon traz para o app
 - **Catálogos:** o app cria uma seção para cada item de `catalogos` (com botão Atualizar) e pede a lista ao addon (`catalogo`) quando você abre a página. Em seções `"personalizado": true` o app só envia `sementes` (os artistas que você mais ouve e seus gostos, já como termos de busca) depois que você clicar em Atualizar pela primeira vez.

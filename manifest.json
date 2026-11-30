@@ -1,18 +1,106 @@
 {
   "id": "youtube",
   "nome": "YouTube",
-  "versao": "1.1.0",
+  "versao": "1.3.0",
   "autor": "andrsodremiranda",
-  "descricao": "Busca no YouTube, ouve na hora, baixa áudio (MP3) ou vídeo (MP4), sincroniza playlists e mostra Em alta e sugestões. Usa o yt-dlp e o ffmpeg, que o próprio addon baixa na primeira vez.",
+  "descricao": "Busca músicas no YouTube, YouTube Music e SoundCloud (você liga as fontes que quiser), mostra sugestões de pesquisa enquanto você digita, ouve na hora, baixa áudio (MP3) ou vídeo (MP4), sincroniza playlists e mostra Em alta e sugestões. Usa o yt-dlp e o ffmpeg, que o próprio addon baixa na primeira vez.",
   "tipo": "programa",
   "executavel": "AzulGrooveAddon-YtDlp.exe",
-  "argumentos": ["--fonte", "youtube"],
-  "acoes": ["buscar", "resolver", "baixar", "preparar", "catalogo", "importar", "testar"],
+  "argumentos": [
+    "--fonte",
+    "youtube"
+  ],
+  "acoes": [
+    "buscar",
+    "sugerir",
+    "resolver",
+    "baixar",
+    "preparar",
+    "catalogo",
+    "importar",
+    "testar"
+  ],
   "sigla": "YT",
   "video": true,
+  "opcoes": [
+    {
+      "id": "fontes",
+      "nome": "Fontes de busca",
+      "descricao": "Onde o app procura quando você pesquisa. Marque uma, duas ou todas.",
+      "tipo": "multipla",
+      "biblioteca": true,
+      "padrao": "youtube",
+      "valores": [
+        {
+          "valor": "youtube",
+          "nome": "YouTube"
+        },
+        {
+          "valor": "ytmusic",
+          "nome": "YouTube Music (só músicas)"
+        },
+        {
+          "valor": "soundcloud",
+          "nome": "SoundCloud"
+        }
+      ]
+    },
+    {
+      "id": "sugestoes",
+      "nome": "Sugestões de pesquisa",
+      "descricao": "As sugestões que aparecem enquanto você digita na busca.",
+      "tipo": "escolha",
+      "biblioteca": true,
+      "padrao": "youtube",
+      "valores": [
+        {
+          "valor": "youtube",
+          "nome": "Do YouTube"
+        },
+        {
+          "valor": "google",
+          "nome": "Do Google"
+        },
+        {
+          "valor": "nenhuma",
+          "nome": "Desligadas"
+        }
+      ]
+    }
+  ],
+  "plataformas": [
+    {
+      "host": "music.youtube.com",
+      "nome": "YouTube Music",
+      "sigla": "YM",
+      "video": true
+    },
+    {
+      "host": "soundcloud.com",
+      "nome": "SoundCloud",
+      "sigla": "SC",
+      "video": false
+    }
+  ],
   "catalogos": [
-    { "id": "emalta", "nome": "Em alta agora", "descricao": "Música do momento no YouTube", "onde": ["recomendados"] },
-    { "id": "paravoce", "nome": "Vídeos recomendados", "descricao": "Pelo que você ouve e pelos seus gostos", "onde": ["inicio", "recomendados"], "personalizado": true }
+    {
+      "id": "emalta",
+      "nome": "Em alta agora",
+      "descricao": "Música do momento no YouTube",
+      "onde": [
+        "recomendados"
+      ]
+    },
+    {
+      "id": "paravoce",
+      "nome": "Vídeos recomendados",
+      "descricao": "Pelo que você ouve e pelos seus gostos",
+      "onde": [
+        "inicio",
+        "recomendados"
+      ],
+      "personalizado": true
+    }
   ],
   "importar": {
     "nome": "YouTube",
@@ -21,10 +109,11 @@
     "video": true
   },
   "permissoes": [
-    "Usa a internet (YouTube e GitHub)",
+    "Usa a internet (YouTube, YouTube Music, SoundCloud e GitHub)",
     "Baixa e roda o yt-dlp e o ffmpeg dentro da pasta do addon",
     "Grava os arquivos baixados na sua pasta de músicas",
-    "Envia o texto da busca ao YouTube",
+    "Envia o texto da busca às plataformas que você ligou em Fontes de busca",
+    "Enquanto você digita, envia o texto ao Google/YouTube para pegar sugestões (dá para desligar em Sugestões de pesquisa)",
     "Nas sugestões personalizadas, usa os artistas que você mais ouve nas buscas (só depois que você clicar em Atualizar)",
     "Lê e baixa as playlists cujos links você colar na página YouTube"
   ]
