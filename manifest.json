@@ -1,8 +1,8 @@
 {
   "id": "youtube",
   "nome": "YouTube",
-  "versao": "1.3.0",
-  "autor": "andrsodremiranda",
+  "versao": "1.3.1",
+  "autor": "jowrerw-ai",
   "descricao": "Busca músicas no YouTube, YouTube Music e SoundCloud (você liga as fontes que quiser), mostra sugestões de pesquisa enquanto você digita, ouve na hora, baixa áudio (MP3) ou vídeo (MP4), sincroniza playlists e mostra Em alta e sugestões. Usa o yt-dlp e o ffmpeg, que o próprio addon baixa na primeira vez.",
   "tipo": "programa",
   "executavel": "AzulGrooveAddon-YtDlp.exe",
